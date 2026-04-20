@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conflict Style Finder · Quick Diagnostic</title>
+  <style>
+    :root {
+      --ink: #14110f;
+      --muted: #5d5650;
+      --bg: #fbf5ea;
+      --card: #ffffff;
+      --cream: #f7ecdc;
+      --line: #e3d6c4;
+      --line-strong: #bcae9e;
+      --accent: #14110f;
+      --shadow: 0 18px 42px rgba(44, 35, 25, 0.10);
+      --radius: 28px;
+      --focus: 0 0 0 4px rgba(20, 17, 15, 0.18);
+      --competing: #f8e2aa;
+      --collaborating: #dcebd8;
+      --compromising: #dbeaf7;
+      --avoiding: #e8e4de;
+      --accommodating: #f7d9e4;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(247,217,228,0.52), transparent 30rem),
+        radial-gradient(circle at 80% 10%, rgba(219,234,247,0.7), transparent 25rem),
+        linear-gradient(180deg, #fffaf2 0%, var(--bg) 48%, #f7eee2 100%);
+      line-height: 1.62;
+      font-size: 17px;
+    }
+    body.reader-large { font-size: 19px; letter-spacing: 0.01em; }
+    body.focus-mode { background: #fffaf2; }
+    body.focus-mode .decorative, body.focus-mode .tiny-note { display: none !important; }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, summary:focus-visible, textarea:focus-visible { outline: none; box-shadow: var(--focus); }
+    h1, h2, h3 { margin: 0; line-height: 1.08; letter-spacing: -0.035em; }
+    p { margin: 0; }
+    .shell { width: min(1120px, calc(100% - 28px)); margin: 0 auto; }
+
+    .topbar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px); background: rgba(255,250,242,0.88); border-bottom: 1px solid rgba(227,214,196,0.78); }
+    .topbar-inner { padding: 12px 0; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 16px; background: var(--ink); color: white; box-shadow: 0 10px 24px rgba(20,17,15,0.15); flex: 0 0 auto; }
+    .brand-title { min-width: 0; display: grid; gap: 1px; }
+    .brand-title strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-title span { color: var(--muted); font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-actions, .hero-actions, .nav-row, .choice-actions { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
+    .top-actions { justify-content: flex-end; }
+
+    .pill-btn, .primary-btn, .secondary-btn, .ghost-btn, .choice-btn, .step, .link-btn {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: white;
+      color: var(--ink);
+      padding: 11px 15px;
+      font-weight: 850;
+      transition: transform .16s ease, border-color .16s ease, background .16s ease, box-shadow .16s ease;
+    }
+    .pill-btn:hover, .primary-btn:hover, .secondary-btn:hover, .ghost-btn:hover, .choice-btn:hover, .step:hover, .link-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(20,17,15,0.08); }
+    .primary-btn { background: var(--ink); color: white; border-color: var(--ink); padding: 14px 18px; }
+    .secondary-btn { background: var(--cream); }
+    .ghost-btn { background: transparent; }
+    .primary-btn:disabled, .secondary-btn:disabled, .ghost-btn:disabled { cursor: not-allowed; opacity: .45; transform: none; box-shadow: none; }
+
+    .hero { padding: 32px 0 22px; }
+    .hero-card { background: var(--ink); color: white; border-radius: 0 0 36px 36px; box-shadow: var(--shadow); overflow: hidden; position: relative; }
+    .hero-pattern { position: absolute; inset: 0; opacity: .22; background: radial-gradient(circle at 14% 20%, white 0 .16rem, transparent .18rem), radial-gradient(circle at 66% 40%, white 0 .12rem, transparent .14rem), radial-gradient(circle at 78% 20%, white 0 .18rem, transparent .2rem); background-size: 120px 120px; pointer-events: none; }
+    .hero-inner { position: relative; padding: clamp(24px, 5vw, 52px); display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); gap: 26px; align-items: end; }
+    .eyebrow { display: inline-flex; align-items: center; width: fit-content; gap: 10px; padding: 9px 13px; border-radius: 999px; background: rgba(255,255,255,.11); border: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.92); font-weight: 850; margin-bottom: 16px; }
+    .hero h1 { font-size: clamp(2.4rem, 6vw, 5.4rem); max-width: 860px; }
+    .hero-lead { margin-top: 18px; max-width: 780px; font-size: clamp(1.08rem, 2vw, 1.34rem); color: rgba(255,255,255,.88); }
+    .hero-actions { margin-top: 22px; }
+    .hero-side { display: grid; gap: 12px; }
+    .stat-card { background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.14); border-radius: 24px; padding: 18px; }
+    .stat-card strong { display: block; font-size: 1.06rem; margin-bottom: 4px; }
+    .stat-card span { color: rgba(255,255,255,.78); font-size: .96rem; }
+
+    .progress-shell { margin: 22px 0 0; background: rgba(255,255,255,.84); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 24px; padding: 14px; }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .step { border-radius: 18px; padding: 12px; text-align: left; display: grid; gap: 2px; }
+    .step[aria-current="true"] { background: var(--ink); color: white; border-color: var(--ink); }
+    .step.done { background: #f2eadf; border-color: #d2c3b1; }
+    .step strong { font-size: .92rem; }
+    .step span { font-size: .8rem; color: var(--muted); }
+    .step[aria-current="true"] span { color: rgba(255,255,255,.74); }
+
+    main { padding: 0 0 80px; }
+    .screen { margin-top: 24px; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(290px,.72fr); gap: 18px; align-items: stretch; }
+    .card { background: rgba(255,255,255,.93); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(20px, 3vw, 30px); }
+    .card.soft { background: linear-gradient(180deg, #fffdf8, #fbf2e7); }
+    .card h2 { font-size: clamp(1.7rem, 3.4vw, 2.8rem); margin-bottom: 12px; }
+    .card h3 { font-size: clamp(1.2rem, 2vw, 1.5rem); margin-bottom: 9px; }
+    .muted { color: var(--muted); }
+    .lead-text { font-size: 1.09rem; color: var(--muted); max-width: 850px; }
+    .stack { display: grid; gap: 14px; }
+    .stack-lg { display: grid; gap: 20px; }
+    .callout { border: 1px solid var(--line); border-radius: 22px; background: #fffaf2; padding: 16px; display: grid; gap: 8px; }
+    .callout strong { font-size: 1rem; }
+    .tiny-note { font-size: .9rem; color: var(--muted); }
+    .plain-list { margin: 0; padding-left: 1.2rem; color: var(--muted); }
+    .plain-list li + li { margin-top: 6px; }
+
+    .question-card { display: grid; gap: 16px; }
+    .question-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .question-kicker { display: inline-flex; align-items: center; width: fit-content; gap: 8px; padding: 8px 12px; border-radius: 999px; background: var(--cream); border: 1px solid var(--line); font-weight: 900; font-size: .92rem; }
+    .question-title { font-size: clamp(1.6rem, 3vw, 2.45rem); margin-top: 8px; max-width: 900px; }
+    .scenario-box { border: 1px solid var(--line); background: linear-gradient(180deg,#fffdf8,#fff7ec); border-radius: 24px; padding: 18px; display: grid; gap: 13px; }
+    .scenario-box p { font-size: 1.02rem; }
+    .stakes-box { border-left: 5px solid var(--ink); background: white; border-radius: 18px; padding: 14px 16px; color: #3e3934; }
+    .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .chip { border-radius: 18px; padding: 10px 12px; background: white; border: 1px solid var(--line); color: var(--muted); font-weight: 760; font-size: .94rem; }
+    .chip b { display: block; color: var(--ink); font-size: .86rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+
+    .choice-grid { display: grid; gap: 10px; }
+    .choice-btn { width: 100%; border-radius: 22px; padding: 16px 18px; text-align: left; display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; font-weight: 760; line-height: 1.45; }
+    .choice-letter { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 10px; background: var(--cream); font-weight: 950; flex: 0 0 auto; }
+    .choice-btn.selected { background: var(--ink); color: white; border-color: var(--ink); }
+    .choice-btn.selected .choice-letter { background: rgba(255,255,255,.16); color: white; }
+    .selection-note { border: 1px solid var(--line-strong); background: linear-gradient(180deg,#fffaf2,#f7ecdc); border-radius: 22px; padding: 14px 16px; display: none; }
+    .selection-note.show { display: grid; gap: 4px; }
+    .question-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 4px; }
+    .meter { display: grid; gap: 8px; }
+    .meter-line { height: 14px; border-radius: 999px; background: #eadfd3; overflow: hidden; }
+    .meter-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--ink); transition: width .28s ease; }
+
+    .style-guide-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    .style-card { border: 1px solid var(--line); border-radius: 24px; background: white; padding: 16px; display: grid; gap: 10px; min-height: 220px; }
+    .style-card.competing { background: linear-gradient(180deg, var(--competing), white 72%); }
+    .style-card.collaborating { background: linear-gradient(180deg, var(--collaborating), white 72%); }
+    .style-card.compromising { background: linear-gradient(180deg, var(--compromising), white 72%); }
+    .style-card.avoiding { background: linear-gradient(180deg, var(--avoiding), white 72%); }
+    .style-card.accommodating { background: linear-gradient(180deg, var(--accommodating), white 72%); }
+    .style-emoji { font-size: 1.7rem; }
+    .style-card h3 { margin-bottom: 0; font-size: 1.16rem; }
+    .definition-line { font-weight: 900; font-size: 1.02rem; }
+    .style-card p { color: var(--muted); font-size: .95rem; line-height: 1.52; }
+    .style-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+    details.style-detail { border: 1px solid var(--line); border-radius: 24px; background: #fffdf8; padding: 18px; display: grid; gap: 10px; }
+    summary { cursor: pointer; font-weight: 900; }
+    details p, details ul { margin-top: 10px; color: var(--muted); }
+    .contrast { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .contrast-card { border: 1px solid var(--line); border-radius: 22px; padding: 16px; background: white; }
+
+    .context-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .context-card { border: 1px solid var(--line); border-radius: 22px; background: white; padding: 16px; display: grid; gap: 8px; }
+    .scale-row { display: grid; gap: 6px; color: var(--muted); font-size: .94rem; }
+    .scale-row b { color: var(--ink); }
+
+    .results-grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: 18px; }
+    .result-hero { background: var(--ink); color: white; border-radius: var(--radius); padding: clamp(22px,3vw,30px); box-shadow: var(--shadow); display: grid; gap: 14px; }
+    .result-hero .kicker { color: rgba(255,255,255,.75); font-weight: 850; }
+    .result-hero h2 { color: white; font-size: clamp(2rem,5vw,4rem); }
+    .result-hero p { color: rgba(255,255,255,.86); }
+    .profile-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge { border: 1px solid var(--line); background: #fffaf2; border-radius: 999px; padding: 8px 11px; font-weight: 850; color: var(--muted); }
+    .result-hero .badge { background: rgba(255,255,255,.1); color: rgba(255,255,255,.88); border-color: rgba(255,255,255,.2); }
+    .score-bars { display: grid; gap: 12px; }
+    .score-row { display: grid; gap: 6px; border: 1px solid var(--line); background: white; border-radius: 18px; padding: 12px; }
+    .score-label { display: flex; justify-content: space-between; gap: 12px; font-weight: 900; }
+    .bar-track { height: 16px; background: #efe6da; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--ink); width: 0%; }
+    .bar-fill.competing { background: #a46f00; }
+    .bar-fill.collaborating { background: #34744c; }
+    .bar-fill.compromising { background: #386f9d; }
+    .bar-fill.avoiding { background: #6c665e; }
+    .bar-fill.accommodating { background: #a83f68; }
+    .profile-card { border: 1px solid var(--line); background: white; border-radius: 24px; padding: 18px; display: grid; gap: 12px; }
+    .two-col-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .copy-box { width: 100%; min-height: 150px; border: 1px solid var(--line); border-radius: 18px; padding: 14px; background: #fffaf2; color: var(--ink); resize: vertical; line-height: 1.55; }
+    .footer { text-align: center; color: var(--muted); padding: 30px 0 0; font-size: .94rem; }
+    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; background: var(--ink); color: white; padding: 12px 16px; border-radius: 999px; box-shadow: var(--shadow); transition: opacity .2s ease, transform .2s ease; z-index: 99; font-weight: 850; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 1060px) {
+      .hero-inner, .grid-2, .results-grid { grid-template-columns: 1fr; }
+      .style-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .context-grid, .chips { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+    @media (max-width: 760px) {
+      body { font-size: 16px; }
+      .topbar-inner { grid-template-columns: 1fr; }
+      .top-actions { justify-content: flex-start; }
+      .hero-card { border-radius: 0 0 24px 24px; }
+      .steps { grid-template-columns: 1fr 1fr; }
+      .two-col-list, .style-detail-grid, .style-guide-grid, .context-grid, .chips, .contrast { grid-template-columns: 1fr; }
+      .choice-btn { grid-template-columns: 1fr; }
+      .brand-title span { white-space: normal; }
+      .question-nav { align-items: stretch; }
+      .nav-row { width: 100%; }
+      .nav-row button { flex: 1; }
+    }
+    @media print {
+      .topbar, .hero-actions, .progress-shell, .question-nav, .pill-btn, .primary-btn, .secondary-btn, .ghost-btn { display: none !important; }
+      body { background: white; color: black; }
+      .hero-card { background: white; color: black; box-shadow: none; border-bottom: 1px solid #ccc; }
+      .hero-lead, .result-hero p { color: black; }
+      .card, .result-hero, .profile-card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🧭</div>
+        <div class="brand-title">
+          <strong>Conflict Style Finder</strong>
+          <span>Quick classroom diagnostic · context-rich choices</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="pill-btn" data-action="toggleLarge">Bigger text</button>
+        <button class="pill-btn" data-action="toggleFocus">Focus mode</button>
+        <button class="pill-btn" data-action="resetAll">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div class="shell">
+      <div class="hero-card">
+        <div class="hero-pattern decorative"></div>
+        <div class="hero-inner">
+          <div>
+            <div class="eyebrow">✨ Student activity · self-assessment</div>
+            <h1>What is your conflict pattern?</h1>
+            <p class="hero-lead">Work through detailed workplace and team situations. Choose what you would most likely do first. The page will look for repeated patterns and give you a profile at the end.</p>
+            <div class="hero-actions">
+              <button class="primary-btn" data-action="startDiagnostic">Start diagnostic</button>
+              <button class="secondary-btn" data-action="goGuide">Open the style guide</button>
+            </div>
+          </div>
+          <div class="hero-side">
+            <div class="stat-card"><strong>12 context-rich scenarios</strong><span>Fewer steps than the first version, but each scenario gives clearer stakes.</span></div>
+            <div class="stat-card"><strong>No self-rating after each answer</strong><span>One choice equals one signal, so students can move faster in class.</span></div>
+            <div class="stat-card"><strong>Result is a profile</strong><span>The final screen shows primary, secondary, and close-pattern results.</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="progress-shell"><div class="steps" id="steps"></div></div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div id="app" class="screen" aria-live="polite"></div>
+    <div class="footer">This activity gives a classroom self-assessment profile, not a clinical or formal psychological diagnosis.</div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const STYLE_INFO = {"competing": {"label": "Competing", "emoji": "🛡️", "definition": "I push for the outcome I think is necessary.", "protects": "Boundaries, standards, safety, fairness, accountability, or a decision that cannot wait.", "helps": ["The issue is urgent or non-negotiable.", "A policy, safety issue, grade, client, or clear boundary is involved.", "Someone has already avoided accountability more than once.", "The group needs a firm decision to move forward."], "backfires": ["The other person needs to be heard before a decision is made.", "You use force when curiosity would work better.", "People comply in the moment but lose trust later.", "Every disagreement starts to feel like a contest."], "sounds": "This cannot continue. Here is what needs to happen next.", "stretch": "Ask one clarifying question before taking charge: “What am I missing before we decide?”"}, "collaborating": {"label": "Collaborating", "emoji": "🤝", "definition": "I try to solve the real problem with the other person.", "protects": "Both the outcome and the relationship, especially when the issue may repeat.", "helps": ["The outcome matters and the relationship matters.", "There is enough time to understand what is really causing the problem.", "Both people have legitimate concerns.", "The team needs a solution that will last beyond today."], "backfires": ["The situation needs a fast decision more than a deep conversation.", "You over-process a small issue.", "The other person is not willing to engage honestly.", "You avoid making a hard call by continuing to talk."], "sounds": "Let’s figure out what is really happening and build a plan that works better going forward.", "stretch": "Practice deciding when a problem truly needs deep collaboration and when a smaller solution is enough."}, "compromising": {"label": "Compromising", "emoji": "⚖️", "definition": "I look for a fair middle ground so we can move forward.", "protects": "Time, fairness, movement, and a workable agreement.", "helps": ["Time is limited.", "Both sides can reasonably give something up.", "A temporary or partial solution is good enough for now.", "The issue is real, but not worth a long fight."], "backfires": ["The deeper problem keeps repeating.", "A middle ground would be unfair, unsafe, or against policy.", "One person gives up something important just to end tension.", "The team mistakes a quick deal for a real fix."], "sounds": "What can each of us adjust so we can move forward?", "stretch": "Ask: “Is this a true middle ground, or are we avoiding the real problem?”"}, "avoiding": {"label": "Avoiding", "emoji": "🌫️", "definition": "I step back, delay, or choose not to engage right now.", "protects": "Space, timing, emotional control, privacy, and sometimes safety.", "helps": ["The issue is minor or temporary.", "Emotions are too hot for a useful conversation.", "You need more information before responding.", "The timing or setting is wrong."], "backfires": ["People need clarity now.", "The same issue keeps returning.", "Your silence leaves others confused or carrying the burden.", "You disappear instead of naming when you will return."], "sounds": "This is not the right moment. Let’s come back to it when we can handle it better.", "stretch": "Do not just step back. Name when you will return: “I need an hour, then I’ll come back to this.”"}, "accommodating": {"label": "Accommodating", "emoji": "💗", "definition": "I give way to protect harmony or the other person’s need.", "protects": "Goodwill, care, trust, and the relationship.", "helps": ["The issue matters more to the other person than to you.", "The cost to you is low.", "The relationship needs repair or generosity.", "Yielding now builds trust for later."], "backfires": ["You keep absorbing unfairness.", "People stop seeing your needs.", "You say yes while resentment grows.", "The group avoids accountability because you keep covering gaps."], "sounds": "I can let this go this time because I see how much it matters to you.", "stretch": "Practice adding a small boundary: “I can help this time, but I cannot keep doing this every week.”"}};
+    const STYLE_ORDER = ["competing", "collaborating", "compromising", "avoiding", "accommodating"];
+    const QUESTIONS = [{"id": "q1", "title": "The repeated missed deadline", "situation": "You and a coworker are preparing a client presentation. They missed two internal deadlines, and the final deck is due to the client tomorrow morning. This is not the first time their delays have pushed work onto you.", "stakes": "You generally like this coworker and will keep working with them this semester. Your manager will see the final deck, and the client meeting cannot be moved. You want the work finished, but you do not want to become the person who always rescues the project silently.", "context": [["Relationship", "Ongoing teammate — trust matters after this project"], ["Accountability", "Manager + client will see the outcome"], ["Urgency", "Very high — due tomorrow morning"], ["Emotional heat", "Moderate — frustration is visible, but still manageable"]], "choices": [{"style": "competing", "text": "Tell them the section must be done tonight or you will reassign it so the client deck is protected."}, {"style": "collaborating", "text": "Ask what is blocking them, then build a fast plan that protects tomorrow and prevents the pattern from repeating."}, {"style": "compromising", "text": "Split the unfinished section into smaller pieces so everyone gives a little and the deck gets done."}, {"style": "avoiding", "text": "Focus on finishing what you can tonight and save the difficult conversation for after the presentation."}, {"style": "accommodating", "text": "Cover the missing section yourself this time so the group can stay calm and the presentation does not suffer."}]}, {"id": "q2", "title": "The meeting interruption", "situation": "During a planning meeting, a coworker interrupts you several times while you are explaining your part of the project. Two other people notice. The coworker is not hostile, but the pattern is making it hard for you to contribute.", "stakes": "You will work with this person for the rest of the term. If you ignore it, the pattern may continue. If you confront it too sharply in public, the meeting may become awkward and the relationship may tighten up.", "context": [["Relationship", "Ongoing peer — future collaboration matters"], ["Accountability", "Team visibility, but no formal supervisor in the room"], ["Urgency", "Medium — the behavior is happening now, but a private follow-up is possible"], ["Emotional heat", "Low to moderate — irritating, not explosive"]], "choices": [{"style": "avoiding", "text": "Do not address it in the meeting because the public setting may make things worse."}, {"style": "competing", "text": "Interrupt back and say clearly that you need to finish your point."}, {"style": "compromising", "text": "Suggest a turn-taking structure so everyone gets space and the meeting can keep moving."}, {"style": "collaborating", "text": "Ask to speak afterward, name the pattern, and ask what was going on from their side."}, {"style": "accommodating", "text": "Let it go during the meeting and focus on keeping the discussion smooth."}]}, {"id": "q3", "title": "The sensitive data request", "situation": "A coworker asks you to send a spreadsheet with information they are not authorized to access. They say they need it quickly to finish a task before the end of the day.", "stakes": "The coworker’s task may be legitimate, but the access rule exists for privacy reasons. If you send the file, you may create a policy problem. If you simply refuse, you may leave them stuck and frustrated.", "context": [["Relationship", "Coworker — cordial but not close"], ["Accountability", "Privacy policy + audit risk"], ["Urgency", "High — they need a solution today"], ["Emotional heat", "Low — the request is calm, but the stakes are serious"]], "choices": [{"style": "collaborating", "text": "Ask what information they truly need and help find an approved way to get it quickly."}, {"style": "competing", "text": "Refuse to send the spreadsheet and explain that the access rule cannot be bypassed."}, {"style": "compromising", "text": "Send only the non-sensitive fields and ask them to request the rest through the proper channel."}, {"style": "avoiding", "text": "Wait to reply because the request makes you uncomfortable and you are not sure what to say."}, {"style": "accommodating", "text": "Send it because they seem to need it and you trust them not to misuse it."}]}, {"id": "q4", "title": "The public blame email", "situation": "A coworker emails your manager and says the project delay was caused by your section. The situation is more complicated: your section was delayed partly because their team sent information late.", "stakes": "The email creates a written record your manager may rely on. You need accuracy, but a reply-all argument could make you look defensive and damage the working relationship.", "context": [["Relationship", "Peer relationship — strained but still necessary"], ["Accountability", "Manager record + reputation"], ["Urgency", "High — the inaccurate version is already in writing"], ["Emotional heat", "High — you feel blamed and exposed"]], "choices": [{"style": "competing", "text": "Reply-all with a clear timeline showing that their section also contributed to the delay."}, {"style": "collaborating", "text": "Ask for a quick meeting with them and the manager to clarify the facts and prevent future blame."}, {"style": "compromising", "text": "Reply with a brief correction and suggest discussing the full timeline offline."}, {"style": "avoiding", "text": "Wait until you calm down before responding, even if the manager may temporarily see only their version."}, {"style": "accommodating", "text": "Let the email stand because pushing back might make you look defensive."}]}, {"id": "q5", "title": "The vacation week conflict", "situation": "You and a coworker both want the same vacation week. They have family visiting from abroad for the first time in years. You already bought nonrefundable tickets for that same week.", "stakes": "Both reasons are legitimate. The manager needs the schedule finalized soon. You do not want to lose money, and you also do not want your coworker to feel like their family situation was dismissed.", "context": [["Relationship", "Coworker — ongoing but not central to your role"], ["Accountability", "Manager scheduling decision"], ["Urgency", "Medium — decision needed this week"], ["Emotional heat", "Moderate — both people feel the request matters"]], "choices": [{"style": "accommodating", "text": "Let them take the week because their family situation feels more important this time."}, {"style": "competing", "text": "Hold your position because you already paid and should not be expected to lose money."}, {"style": "collaborating", "text": "Lay out both needs and work together to find a solution that protects the most important part for each person."}, {"style": "compromising", "text": "Look for a split week, shift trade, or partial arrangement where each person gives up part of the ideal plan."}, {"style": "avoiding", "text": "Pause the conversation and ask the manager to review options before it becomes personal."}]}, {"id": "q6", "title": "The vague criticism", "situation": "Your supervisor says your work is “not strong enough,” but gives no examples. You feel embarrassed and unsure what to fix. The feedback happens in a short one-on-one meeting, not in front of others.", "stakes": "You need useful feedback because this may affect your performance evaluation. The power difference makes the conversation feel delicate. You want clarity without sounding defensive.", "context": [["Relationship", "Supervisor — power difference matters"], ["Accountability", "Performance evaluation"], ["Urgency", "Medium — not an emergency, but unclear expectations can hurt later"], ["Emotional heat", "Moderate — embarrassment makes it harder to respond"]], "choices": [{"style": "avoiding", "text": "Thank them and leave the conversation, then process it later before deciding what to do."}, {"style": "collaborating", "text": "Ask for specific examples and suggest a short follow-up to clarify what stronger work would look like."}, {"style": "accommodating", "text": "Accept the criticism without pushing for details because you do not want to seem defensive."}, {"style": "competing", "text": "Say directly that the feedback is too vague to be useful and that you need clearer standards."}, {"style": "compromising", "text": "Ask for one concrete improvement area now and agree to revisit the rest later."}]}, {"id": "q7", "title": "The angry customer", "situation": "A customer is angry about a delay and raises their voice at the front desk. Your coworker made the scheduling error, but you are the person standing there when the customer arrives.", "stakes": "The customer needs help now. You also need to keep the situation from escalating in front of others. You are accountable for professionalism, but you should not have to absorb verbal abuse.", "context": [["Relationship", "Short-term customer interaction"], ["Accountability", "Public service + workplace standards"], ["Urgency", "Very high — happening in real time"], ["Emotional heat", "High — raised voice and public tension"]], "choices": [{"style": "accommodating", "text": "Apologize and give them what they want if it will calm the situation quickly."}, {"style": "competing", "text": "Set a firm boundary that you can help only if they lower their voice."}, {"style": "collaborating", "text": "Acknowledge the frustration, ask what outcome they need, and look for a realistic fix."}, {"style": "compromising", "text": "Offer a partial solution now and a follow-up once the scheduling issue is checked."}, {"style": "avoiding", "text": "Step away and ask a manager to handle the conversation."}]}, {"id": "q8", "title": "The third shift swap request", "situation": "A friendly coworker asks you to swap shifts for the third time this month. You helped the first two times. This time, the swap would disrupt plans you already made.", "stakes": "You care about being helpful and do not want to seem selfish. But the pattern is starting to feel one-sided, and no manager is forcing you to say yes.", "context": [["Relationship", "Friendly coworker — goodwill matters"], ["Accountability", "Personal boundary + fairness"], ["Urgency", "Low — decision needed soon, but not immediately"], ["Emotional heat", "Low — awkward, not tense"]], "choices": [{"style": "accommodating", "text": "Agree to the swap because helping them feels like the kind thing to do."}, {"style": "avoiding", "text": "Take a long time to respond because you do not want to disappoint them."}, {"style": "compromising", "text": "Offer to swap only part of the shift or help them find someone else."}, {"style": "competing", "text": "Say no clearly because you have already helped several times."}, {"style": "collaborating", "text": "Explain the pattern and discuss a more balanced way to handle future swap requests."}]}, {"id": "q9", "title": "The risky shortcut", "situation": "A teammate suggests skipping a required quality check to save time. The deadline is close, but the shortcut could create a customer problem if something is wrong.", "stakes": "The team is under pressure, but the quality check is there for a reason. If the shortcut creates a problem, the consequences could fall on customers and the whole group.", "context": [["Relationship", "Team member — ongoing work relationship"], ["Accountability", "Customer impact + required process"], ["Urgency", "High — deadline pressure is real"], ["Emotional heat", "Low — calm discussion, serious stakes"]], "choices": [{"style": "competing", "text": "Say no clearly and insist that the required quality check must happen."}, {"style": "collaborating", "text": "Ask what deadline pressure is driving the shortcut and look for a way to meet the standard faster."}, {"style": "compromising", "text": "Suggest doing the most critical parts of the check now and documenting what must be completed next."}, {"style": "avoiding", "text": "Hold off on arguing and wait to see whether someone else raises the concern."}, {"style": "accommodating", "text": "Go along with the shortcut if the rest of the team strongly wants it."}]}, {"id": "q10", "title": "The credit issue", "situation": "In a project update, a teammate presents an idea as if it was mostly theirs. You developed the idea in an earlier working session, and they know that. The manager seems impressed.", "stakes": "You do not want to look petty, but visibility matters for future opportunities. You will need to keep working with this teammate after the meeting.", "context": [["Relationship", "Peer — future collaboration matters"], ["Accountability", "Reputation + manager perception"], ["Urgency", "Medium — the moment is public, but follow-up is possible"], ["Emotional heat", "Moderate — you feel slighted but can stay composed"]], "choices": [{"style": "competing", "text": "Add a clear correction in the meeting so your contribution is recognized."}, {"style": "collaborating", "text": "Talk with them afterward about how to credit shared work more accurately next time."}, {"style": "compromising", "text": "Add a brief comment that frames it as a shared idea without making the moment confrontational."}, {"style": "avoiding", "text": "Say nothing now because correcting them publicly may create tension."}, {"style": "accommodating", "text": "Let it go because the project is what matters most, not who gets credit."}]}, {"id": "q11", "title": "The unrealistic promise", "situation": "A sales or outreach teammate promises a client a feature or deliverable that your team has not agreed to provide. The client is excited, but the timeline is unrealistic.", "stakes": "Pushing back may create tension between teams, but allowing the promise to stand may damage trust with the client later. Your team will be responsible for the work if the promise becomes official.", "context": [["Relationship", "Cross-functional partner"], ["Accountability", "Client expectation + team capacity"], ["Urgency", "High — promise may harden quickly"], ["Emotional heat", "Moderate — pressure is rising, but it is not personal yet"]], "choices": [{"style": "competing", "text": "Push firmly against the promise because the timeline is not realistic."}, {"style": "collaborating", "text": "Bring both teams together quickly to clarify what can actually be delivered and protect client trust."}, {"style": "compromising", "text": "Suggest a smaller deliverable now and a more complete version later."}, {"style": "avoiding", "text": "Stay quiet because it is not your department’s decision yet."}, {"style": "accommodating", "text": "Support the promise to preserve momentum and avoid disappointing the client."}]}, {"id": "q12", "title": "The underprepared partner", "situation": "You and a partner are about to present to a client. Ten minutes before the meeting, you realize they do not know their section well enough to answer basic questions.", "stakes": "The client experience matters immediately. Your partner may feel embarrassed if you take over, but the presentation could go badly if nothing changes. You still need to work together after the meeting.", "context": [["Relationship", "Presentation partner — trust matters after today"], ["Accountability", "Client-facing performance"], ["Urgency", "Very high — meeting begins in 10 minutes"], ["Emotional heat", "High — pressure and embarrassment are likely"]], "choices": [{"style": "competing", "text": "Take over the section now so the client presentation does not fail."}, {"style": "collaborating", "text": "Quickly identify what they can still handle and agree on a plan for who says what."}, {"style": "compromising", "text": "Give them the easier parts and take the most complex points yourself."}, {"style": "avoiding", "text": "Do not address it before the meeting because there is not enough time."}, {"style": "accommodating", "text": "Let them present their section as planned to avoid undermining them."}]}];
+    const CONTEXT_SCALES = [{"title": "Urgency", "points": [["Low", "There is time to think, gather information, or schedule a better conversation."], ["Medium", "A decision is needed soon, but not in the next few minutes."], ["High", "Delay creates real consequences today or this week."], ["Very high", "The situation is happening now or a deadline is hours away."]]}, {"title": "Emotional heat", "points": [["Low", "People disagree, but the tone is calm."], ["Moderate", "Frustration, embarrassment, or tension is visible."], ["High", "Someone may feel blamed, attacked, exposed, or likely to shut down."], ["Very high", "The interaction could escalate or damage trust immediately."]]}, {"title": "Relationship stakes", "points": [["Low", "You may not work with this person again."], ["Medium", "You need to finish a task together."], ["High", "Trust, reputation, or future collaboration matters."], ["Power difference", "A supervisor, client, or evaluator changes how direct the conversation feels."]]}, {"title": "Outside accountability", "points": [["Low", "Mostly a personal preference or minor disagreement."], ["Medium", "The team’s fairness, timeline, or workload is affected."], ["High", "A manager, client, grade, policy, customer, or public record is involved."], ["Non-negotiable", "Safety, privacy, policy, or ethics limits what can be compromised."]]}];
+    const STORAGE_KEY = "conflict-style-finder-v2-quick-classroom";
+    const DEFAULT_STATE = { screen: "welcome", index: 0, answers: {}, readerLarge: false, focusMode: false };
+    let state = loadState();
+    const app = document.getElementById("app");
+    const steps = document.getElementById("steps");
+    const toast = document.getElementById("toast");
+
+    function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return saved ? { ...clone(DEFAULT_STATE), ...saved, answers: saved.answers || {} } : clone(DEFAULT_STATE);
+      } catch (e) { return clone(DEFAULT_STATE); }
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => {
+        const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+        return map[ch];
+      });
+    }
+    function answeredCount() { return QUESTIONS.filter(q => state.answers[q.id]).length; }
+    function allAnswered() { return answeredCount() === QUESTIONS.length; }
+    function setScreen(screen) { state.screen = screen; saveState(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+
+    function render() {
+      document.body.classList.toggle("reader-large", !!state.readerLarge);
+      document.body.classList.toggle("focus-mode", !!state.focusMode);
+      renderSteps();
+      if (state.screen === "welcome") renderWelcome();
+      if (state.screen === "guide") renderGuide();
+      if (state.screen === "diagnostic") renderQuestion();
+      if (state.screen === "results") renderResults();
+    }
+
+    function renderSteps() {
+      const list = [
+        { key: "welcome", label: "1. Start", meta: "How to answer" },
+        { key: "diagnostic", label: "2. Diagnostic", meta: `${answeredCount()}/${QUESTIONS.length}` },
+        { key: "guide", label: "3. Style guide", meta: "Definitions" },
+        { key: "results", label: "4. Results", meta: allAnswered() ? "Ready" : "Locked" }
+      ];
+      steps.innerHTML = list.map(item => {
+        const done = item.key === "diagnostic" ? answeredCount() === QUESTIONS.length :
+          item.key === "results" ? allAnswered() :
+          item.key === "guide" ? answeredCount() > 0 || state.screen === "guide" || state.screen === "results" : true;
+        const disabled = item.key === "results" && !allAnswered();
+        return `<button class="step ${done ? "done" : ""}" data-action="step" data-step="${item.key}" aria-current="${state.screen === item.key}" ${disabled ? "disabled" : ""}>
+          <strong>${escapeHtml(item.label)}</strong><span>${escapeHtml(item.meta)}</span>
+        </button>`;
+      }).join("");
+    }
+
+    function renderWelcome() {
+      app.innerHTML = `
+        <section class="grid-2">
+          <div class="card soft stack-lg">
+            <div>
+              <div class="question-kicker">Start here</div>
+              <h2>Choose your most likely first move.</h2>
+              <p class="lead-text">Do not choose the answer that sounds most mature or most correct. Choose the response that feels closest to what you would normally do first under similar pressure.</p>
+            </div>
+            <div class="callout">
+              <strong>What changed in this version?</strong>
+              <p class="muted">The scenarios now give clearer urgency, relationship stakes, accountability, and emotional heat. The self-rating step is gone, so the activity moves faster.</p>
+            </div>
+            <div class="hero-actions">
+              <button class="primary-btn" data-action="startDiagnostic">Begin the 12 scenarios</button>
+              <button class="secondary-btn" data-action="goGuide">Review the five styles first</button>
+            </div>
+          </div>
+          <aside class="card stack">
+            <h3>How to read the context chips</h3>
+            <p class="muted">Each scenario includes four chips so the decision is less vague.</p>
+            <div class="context-grid" style="grid-template-columns:1fr;">
+              ${CONTEXT_SCALES.map(scale => `<div class="context-card"><strong>${escapeHtml(scale.title)}</strong>${scale.points.slice(0,2).map(p => `<div class="scale-row"><span><b>${escapeHtml(p[0])}:</b> ${escapeHtml(p[1])}</span></div>`).join("")}</div>`).join("")}
+            </div>
+          </aside>
+        </section>
+      `;
+    }
+
+    function renderGuide() {
+      app.innerHTML = `
+        <section class="stack-lg">
+          <div class="card soft stack">
+            <div>
+              <div class="question-kicker">Style guide</div>
+              <h2>Five conflict styles, in plain language.</h2>
+              <p class="lead-text">These cards are here as a reference. The diagnostic itself hides the style labels while you answer, so your choices are based on situations rather than vocabulary.</p>
+            </div>
+            <div class="style-guide-grid">
+              ${STYLE_ORDER.map(key => { const s = STYLE_INFO[key]; return `
+                <article class="style-card ${key}">
+                  <div class="style-emoji">${s.emoji}</div>
+                  <h3>${escapeHtml(s.label)}</h3>
+                  <p class="definition-line">${escapeHtml(s.definition)}</p>
+                  <p><strong>Protects:</strong> ${escapeHtml(s.protects)}</p>
+                  <p><strong>Sounds like:</strong> “${escapeHtml(s.sounds)}”</p>
+                </article>`; }).join("")}
+            </div>
+          </div>
+
+          <div class="card stack">
+            <h2>Collaborating vs. compromising</h2>
+            <p class="lead-text">These two can feel close, so here is the clean distinction.</p>
+            <div class="contrast">
+              <div class="contrast-card">
+                <h3>🤝 Collaborating</h3>
+                <p><strong>Question:</strong> What is really causing this, and how can we solve it well?</p>
+                <p class="muted">It usually takes more time. It is strongest when the issue may repeat, the relationship matters, and the solution needs to last.</p>
+              </div>
+              <div class="contrast-card">
+                <h3>⚖️ Compromising</h3>
+                <p><strong>Question:</strong> What can each side adjust so we can move forward?</p>
+                <p class="muted">It is faster and more practical. It is strongest when a workable middle ground is enough for now.</p>
+              </div>
+            </div>
+            <div class="hero-actions">
+              <button class="primary-btn" data-action="startDiagnostic">Start or continue diagnostic</button>
+              <button class="secondary-btn" data-action="goResults" ${allAnswered() ? "" : "disabled"}>See results</button>
+            </div>
+          </div>
+
+          <div class="card stack">
+            <h2>Context terms used in the scenarios</h2>
+            <div class="context-grid">
+              ${CONTEXT_SCALES.map(scale => `<article class="context-card"><strong>${escapeHtml(scale.title)}</strong>${scale.points.map(p => `<div class="scale-row"><span><b>${escapeHtml(p[0])}:</b> ${escapeHtml(p[1])}</span></div>`).join("")}</article>`).join("")}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderQuestion() {
+      if (state.index >= QUESTIONS.length) state.index = QUESTIONS.length - 1;
+      if (state.index < 0) state.index = 0;
+      const q = QUESTIONS[state.index];
+      const selected = state.answers[q.id];
+      const pct = Math.round((answeredCount() / QUESTIONS.length) * 100);
+      app.innerHTML = `
+        <section class="grid-2">
+          <div class="card question-card">
+            <div class="question-top">
+              <div>
+                <div class="question-kicker">Scenario ${state.index + 1} of ${QUESTIONS.length}</div>
+                <h2 class="question-title">${escapeHtml(q.title)}</h2>
+              </div>
+              <div class="meter" aria-label="progress">
+                <span class="tiny-note">${answeredCount()} of ${QUESTIONS.length} answered</span>
+                <div class="meter-line"><div class="meter-fill" style="width:${pct}%"></div></div>
+              </div>
+            </div>
+
+            <div class="scenario-box">
+              <p>${escapeHtml(q.situation)}</p>
+              <div class="stakes-box"><strong>What makes this difficult:</strong> ${escapeHtml(q.stakes)}</div>
+              <div class="chips">
+                ${q.context.map(c => `<div class="chip"><b>${escapeHtml(c[0])}</b>${escapeHtml(c[1])}</div>`).join("")}
+              </div>
+            </div>
+
+            <div>
+              <h3>What would you most likely do first?</h3>
+              <p class="muted">Pick the closest answer. You can change it before moving on.</p>
+            </div>
+
+            <div class="choice-grid">
+              ${q.choices.map((choice, idx) => `
+                <button class="choice-btn ${selected === choice.style ? "selected" : ""}" data-action="chooseAnswer" data-qid="${escapeHtml(q.id)}" data-style="${escapeHtml(choice.style)}">
+                  <span class="choice-letter">${String.fromCharCode(65 + idx)}</span>
+                  <span>${escapeHtml(choice.text)}</span>
+                </button>
+              `).join("")}
+            </div>
+
+            <div class="selection-note ${selected ? "show" : ""}">
+              <strong>Answer saved for this scenario.</strong>
+              <span class="muted">The style label is hidden until the results screen so the diagnostic stays focused on your likely behavior.</span>
+            </div>
+
+            <div class="question-nav">
+              <div class="nav-row">
+                <button class="ghost-btn" data-action="prevQuestion" ${state.index === 0 ? "disabled" : ""}>Back</button>
+                <button class="secondary-btn" data-action="goGuide">Style guide</button>
+              </div>
+              <div class="nav-row">
+                <button class="primary-btn" data-action="nextQuestion" ${selected ? "" : "disabled"}>${state.index === QUESTIONS.length - 1 ? "Finish and see results" : "Next scenario"}</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="card stack">
+            <h3>Why this item has more detail</h3>
+            <p class="muted">The goal is not to make the scenario complicated. It is to give enough relationship, accountability, urgency, and emotional context so your choice has a meaningful basis.</p>
+            <div class="callout">
+              <strong>Answering tip</strong>
+              <p class="muted">Notice what you are most likely to protect first: the outcome, the relationship, time, space, or the other person’s comfort.</p>
+            </div>
+            <div class="callout">
+              <strong>Classroom note</strong>
+              <p class="muted">Your result may show two close styles. That is useful. It means your response pattern may shift depending on stakes.</p>
+            </div>
+          </aside>
+        </section>
+      `;
+    }
+
+    function scoreAnswers() {
+      const scores = Object.fromEntries(STYLE_ORDER.map(k => [k, 0]));
+      QUESTIONS.forEach(q => { const style = state.answers[q.id]; if (style && scores[style] !== undefined) scores[style] += 1; });
+      const total = Object.values(scores).reduce((a,b) => a + b, 0);
+      const sorted = STYLE_ORDER.map(key => ({ key, points: scores[key], percent: total ? Math.round((scores[key] / total) * 100) : 0 })).sort((a,b) => b.points - a.points || STYLE_ORDER.indexOf(a.key) - STYLE_ORDER.indexOf(b.key));
+      return { scores, total, sorted };
+    }
+
+    function renderResults() {
+      if (!allAnswered()) {
+        app.innerHTML = `<section class="card empty-state"><h2>Results are not ready yet.</h2><p class="lead-text">Answer all 12 scenarios to generate your profile.</p><button class="primary-btn" data-action="startDiagnostic">Return to diagnostic</button></section>`;
+        return;
+      }
+      const { total, sorted } = scoreAnswers();
+      const primary = sorted[0];
+      const secondary = sorted[1];
+      const low = sorted[sorted.length - 1];
+      const p = STYLE_INFO[primary.key];
+      const s = STYLE_INFO[secondary.key];
+      const close = primary.points - secondary.points <= 1;
+      const consistency = primary.points >= 5 ? "clear" : close ? "mixed" : "emerging";
+      const summary = buildSummaryText(sorted, primary, secondary, low, consistency);
+      const compareMessage = getComparisonMessage(primary.key, secondary.key);
+      app.innerHTML = `
+        <section class="stack-lg">
+          <div class="results-grid">
+            <div class="result-hero">
+              <div class="kicker">Your strongest pattern in this activity</div>
+              <h2>${p.emoji} ${escapeHtml(p.label)}</h2>
+              <p>${escapeHtml(p.definition)}</p>
+              <div class="profile-badges">
+                <span class="badge">Primary: ${primary.points}/${total}</span>
+                <span class="badge">Secondary: ${escapeHtml(s.label)}</span>
+                <span class="badge">${consistency} pattern</span>
+              </div>
+              <p class="tiny-note" style="color:rgba(255,255,255,.72);">This is a classroom self-assessment pattern, not a fixed identity.</p>
+            </div>
+            <div class="card stack">
+              <h2>Your score profile</h2>
+              <div class="score-bars">
+                ${sorted.map(item => { const st = STYLE_INFO[item.key]; return `
+                  <div class="score-row">
+                    <div class="score-label"><span>${st.emoji} ${escapeHtml(st.label)}</span><span>${item.points} pts · ${item.percent}%</span></div>
+                    <div class="bar-track"><div class="bar-fill ${item.key}" style="width:${Math.max(4,item.percent)}%"></div></div>
+                  </div>`; }).join("")}
+              </div>
+            </div>
+          </div>
+
+          ${close ? `<div class="card callout"><strong>Your top two styles are close.</strong><p class="muted">Treat this as a blended pattern rather than a single label. Your default may shift depending on whether the situation feels urgent, relationally risky, or tied to outside accountability.</p></div>` : ""}
+
+          <div class="grid-2">
+            <article class="profile-card">
+              <h3>${p.emoji} What your primary style gives you</h3>
+              <p><strong>What it protects:</strong> ${escapeHtml(p.protects)}</p>
+              <p><strong>Where it helps:</strong></p>
+              <ul class="plain-list">${p.helps.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>
+            </article>
+            <article class="profile-card">
+              <h3>Where to watch out</h3>
+              <p><strong>Risk:</strong></p>
+              <ul class="plain-list">${p.backfires.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>
+              <p><strong>Stretch move:</strong> ${escapeHtml(p.stretch)}</p>
+            </article>
+          </div>
+
+          <div class="card stack">
+            <h2>How to interpret your secondary style</h2>
+            <p class="lead-text">Your secondary pattern was <strong>${s.emoji} ${escapeHtml(s.label)}</strong>. This often shows where you go when your first instinct does not quite fit the situation.</p>
+            <div class="callout"><strong>Useful comparison</strong><p class="muted">${escapeHtml(compareMessage)}</p></div>
+          </div>
+
+          <div class="card stack">
+            <h2>All five styles in your profile</h2>
+            <div class="style-detail-grid">
+              ${STYLE_ORDER.map(key => { const st = STYLE_INFO[key]; const item = sorted.find(x => x.key === key); return `
+                <details class="style-detail" ${key === primary.key ? "open" : ""}>
+                  <summary>${st.emoji} ${escapeHtml(st.label)} · ${item.points} pts · ${item.percent}%</summary>
+                  <p><strong>Plain definition:</strong> ${escapeHtml(st.definition)}</p>
+                  <p><strong>Protects:</strong> ${escapeHtml(st.protects)}</p>
+                  <p><strong>Sounds like:</strong> “${escapeHtml(st.sounds)}”</p>
+                  <p><strong>Stretch:</strong> ${escapeHtml(st.stretch)}</p>
+                </details>`; }).join("")}
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card stack">
+              <h2>Copy or save your result</h2>
+              <p class="lead-text">Use this for a reflection, discussion board, or notes.</p>
+              <textarea class="copy-box" id="summaryBox">${escapeHtml(summary)}</textarea>
+              <div class="hero-actions"><button class="primary-btn" data-action="copySummary">Copy summary</button><button class="secondary-btn" data-action="printPage">Print / save as PDF</button></div>
+            </div>
+            <div class="card stack">
+              <h2>Reflection prompt</h2>
+              <div class="callout"><strong>Write 5–7 sentences:</strong><p class="muted">Where does your primary conflict style help you? Where could it cost you? Name one situation where you should intentionally try a different style.</p></div>
+              <div class="callout"><strong>Next activity</strong><p class="muted">After saving your result, continue to the interactive conflict styles practice page assigned for class.</p></div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function getComparisonMessage(primary, secondary) {
+      const pair = [primary, secondary].sort().join("+");
+      if (pair === "collaborating+compromising") return "Collaborating looks for the deeper cause and a durable solution. Compromising looks for a workable tradeoff so people can move forward. If these are close, you may value both fairness and problem-solving, but time pressure may determine which one you choose.";
+      if (pair === "avoiding+accommodating") return "Avoiding protects space and timing; accommodating protects harmony and the other person’s comfort. If these are close, you may reduce tension by either stepping back or giving way.";
+      if (pair === "competing+collaborating") return "Competing protects the outcome through directness; collaborating protects the outcome through joint problem-solving. If these are close, you may push hard when stakes are urgent but collaborate when there is time.";
+      if (pair === "competing+compromising") return "Competing draws a firm line; compromising searches for a practical middle ground. If these are close, you may balance decisiveness with a willingness to make deals.";
+      if (pair === "accommodating+collaborating") return "Accommodating gives way to preserve the relationship; collaborating tries to preserve the relationship while also solving the issue. If these are close, your growth edge may be keeping your own needs visible while staying relational.";
+      return `${STYLE_INFO[primary].label} and ${STYLE_INFO[secondary].label} can both be useful. Look at when each one appeared in your answers: urgency, power difference, emotional heat, and outside accountability often explain the shift.`;
+    }
+
+    function buildSummaryText(sorted, primary, secondary, low, consistency) {
+      const p = STYLE_INFO[primary.key];
+      const s = STYLE_INFO[secondary.key];
+      const l = STYLE_INFO[low.key];
+      const lines = sorted.map(item => `${STYLE_INFO[item.key].label}: ${item.points} pts (${item.percent}%)`).join("\n");
+      return `Conflict Style Finder Result
+
+Primary pattern: ${p.label} (${primary.points} of ${QUESTIONS.length} choices)
+Secondary pattern: ${s.label} (${secondary.points} of ${QUESTIONS.length} choices)
+Least-used pattern in this activity: ${l.label} (${low.points} of ${QUESTIONS.length} choices)
+Pattern strength: ${consistency}
+
+Score breakdown:
+${lines}
+
+What my primary style tends to protect:
+${p.protects}
+
+Where it helps:
+- ${p.helps.join("\n- ")}
+
+Where it can backfire:
+- ${p.backfires.join("\n- ")}
+
+Stretch move:
+${p.stretch}
+
+Reflection:
+One place this style helps me is...
+One place this style could cost me is...
+One style I may need to practice more intentionally is...`;
+    }
+
+    function chooseAnswer(qid, style) { state.answers[qid] = style; saveState(); render(); }
+    function nextQuestion() {
+      const q = QUESTIONS[state.index];
+      if (!state.answers[q.id]) { showToast("Choose a response first."); return; }
+      if (state.index < QUESTIONS.length - 1) { state.index += 1; saveState(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      else setScreen("results");
+    }
+    function prevQuestion() { if (state.index > 0) { state.index -= 1; saveState(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); } }
+    function resetAll() { if (!confirm("Reset all answers and start over?")) return; state = clone(DEFAULT_STATE); saveState(); render(); showToast("Activity reset."); }
+    function copySummary() {
+      const box = document.getElementById("summaryBox");
+      if (!box) return;
+      box.focus(); box.select();
+      const text = box.value;
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(() => showToast("Summary copied.")).catch(() => showToast("Summary selected. Use copy if needed.")); }
+      else { document.execCommand("copy"); showToast("Summary selected. Use copy if needed."); }
+    }
+    function showToast(message) { toast.textContent = message; toast.classList.add("show"); setTimeout(() => toast.classList.remove("show"), 1800); }
+
+    document.addEventListener("click", event => {
+      const target = event.target.closest("[data-action]");
+      if (!target) return;
+      const action = target.dataset.action;
+      if (action === "toggleLarge") { state.readerLarge = !state.readerLarge; saveState(); render(); showToast(state.readerLarge ? "Bigger text on." : "Bigger text off."); }
+      if (action === "toggleFocus") { state.focusMode = !state.focusMode; saveState(); render(); showToast(state.focusMode ? "Focus mode on." : "Focus mode off."); }
+      if (action === "resetAll") resetAll();
+      if (action === "goWelcome") setScreen("welcome");
+      if (action === "goGuide") setScreen("guide");
+      if (action === "startDiagnostic") setScreen("diagnostic");
+      if (action === "goResults") setScreen("results");
+      if (action === "chooseAnswer") chooseAnswer(target.dataset.qid, target.dataset.style);
+      if (action === "nextQuestion") nextQuestion();
+      if (action === "prevQuestion") prevQuestion();
+      if (action === "copySummary") copySummary();
+      if (action === "printPage") window.print();
+      if (action === "step") {
+        const step = target.dataset.step;
+        if (step === "welcome") setScreen("welcome");
+        if (step === "diagnostic") setScreen("diagnostic");
+        if (step === "guide") setScreen("guide");
+        if (step === "results" && allAnswered()) setScreen("results");
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>

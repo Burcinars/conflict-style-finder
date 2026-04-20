@@ -1,0 +1,1 @@
+# conflict-style-finder
